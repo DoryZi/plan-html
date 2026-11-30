@@ -18,6 +18,10 @@ existing ``answers.json`` is injected back into the deck, so an interruption
 (closed tab, killed server, timeout, reboot) never loses answers. On timeout
 the autosaved state is printed instead of null, so the agent can resume.
 
+Working files stay out of git: when the plan sits in a git repo, an ignore rule for its working folder is
+added to that repo's .gitignore once (``cycles/*/.work/`` for a deck in a cycle, else the plan folder's
+contents, its finished ``*-plan.md`` and ``*-plan.json`` kept). Outside a repo nothing is written.
+
 This is push, not poll: the process waits on a real HTTP request, it does not
 loop on a timer. The only bounded wait is an overall timeout so a closed tab
 never hangs the agent's session.
@@ -45,6 +49,7 @@ import os
 import re
 import signal
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -53,6 +58,8 @@ import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from cycles import IGNORE_LINE, ensure_ignored
 
 logging.basicConfig(
     stream=sys.stderr,
@@ -75,6 +82,41 @@ SCREEN_REPORTER = ("<script>(function(){function r(){try{parent.postMessage({pla
 log = logging.getLogger("plan-html")
 
 TEMPLATE = Path(__file__).resolve().parent / "templates" / "deck.html"
+
+
+def git_root(folder: Path) -> Path | None:
+    """The git repo that holds folder (the nearest parent with a .git), or None."""
+    return next((p for p in (folder, *folder.parents) if (p / ".git").exists()), None)
+
+
+def _has_tracked_files(root: Path, folder: Path) -> bool:
+    """True when git tracks anything under folder (a committed example deck must not be ignored)."""
+    try:
+        out = subprocess.run(["git", "-C", str(root), "ls-files", "--", str(folder)],
+                             capture_output=True, text=True, timeout=10, check=False).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return bool(out.strip())
+
+
+def ignore_working_folder(plan_path: Path) -> str | None:
+    """Keep the deck's working files out of git: when the plan sits in a git repo, add an ignore rule for them to
+    the repo's .gitignore, once. A plan in a cycle's .work/ gets `cycles/*/.work/`; a plan anywhere else gets only
+    the files the deck itself writes next to it ignored (the saved answers, the questions, uploaded transcripts),
+    so anything else in that folder stays visible to git. Outside a repo, in the repo's top folder, or in a folder
+    git already tracks files in, nothing is written. Returns the first rule written, or None."""
+    folder = plan_path.parent
+    root = git_root(folder)
+    if root is None or folder == root:
+        return None
+    if folder.name == ".work" and folder.parent.parent == root / "cycles":
+        return IGNORE_LINE if ensure_ignored(root) else None
+    if _has_tracked_files(root, folder):
+        return None
+    rel = "/" + folder.relative_to(root).as_posix()
+    rules = (f"{rel}/{answers_path_for(plan_path).name}", f"{rel}/{questions_path_for(plan_path).name}",
+             f"{rel}/transcripts/")
+    return rules[0] if ensure_ignored(root, rules, "# plan-html working files (answers, questions, uploads)") else None
 
 
 def answers_path_for(plan_path: Path) -> Path:
@@ -599,6 +641,14 @@ def main() -> int:
     except ValueError as exc:
         log.error("plan.json is not valid JSON: %s", exc)
         return 2
+
+    try:
+        rule = ignore_working_folder(plan_path)
+    except (OSError, ValueError) as exc:  # a read-only checkout, or a .gitignore that is not UTF-8: the deck still opens
+        log.warning("could not update .gitignore: %s", exc)
+        rule = None
+    if rule:
+        log.info("added %s to the repo's .gitignore (the deck's working files)", rule)
 
     answers_path = answers_path_for(plan_path)
     saved = load_saved_answers(answers_path)

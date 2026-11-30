@@ -175,7 +175,9 @@
       }
      ]
     }
-   ]
+   ],
+   "why": "it decides how much the app does without asking you",
+   "recommended": "C"
   }
  ],
  "diagram": {
@@ -234,7 +236,8 @@
     "method": "e2e golden path, 1280 and 390",
     "command": "uv run pytest -m golden -k linking_sure",
     "expected": "Maya's reply shows on Northwind Labs with 'linked on its own: reply in Dana's thread' and an Undo that puts it back."
-   }
+   },
+   "done": "A reply from Maya lands on Northwind Labs on its own, with the reason and an Undo next to it."
   },
   {
    "id": "i-unsure",
@@ -245,7 +248,8 @@
     "method": "e2e golden path, 1280 and 390",
     "command": "uv run pytest -m golden -k linking_unsure",
     "expected": "To confirm (2) lists the recruiter's email and the Topgig match; Confirm files the match on Northwind and the count drops to 1."
-   }
+   },
+   "done": "A recruiter's email that names two clients waits in To confirm until I say where it goes."
   },
   {
    "id": "i-add-email",
@@ -256,7 +260,8 @@
     "method": "e2e golden path, 1280 and 390",
     "command": "uv run pytest -m golden -k add_email",
     "expected": "Add missing email opens the search, the invite attaches to Northwind, Changes logs it."
-   }
+   },
+   "done": "I search my mail from Northwind's page, attach the invite, and it shows in Changes with an Undo."
   },
   {
    "id": "i-find",
@@ -267,7 +272,8 @@
     "method": "e2e, 1280 and 390",
     "command": "uv run pytest tests/e2e/test_jobs.py -k where_remote",
     "expected": "Where: Remote leaves 6 rows sorted by pay; a row opens its company."
-   }
+   },
+   "done": "I pick Where: Remote and see only the remote jobs, sorted by pay, as today."
   }
  ],
  "boundaries": [

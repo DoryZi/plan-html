@@ -50,14 +50,17 @@ def next_name(root: Path, slug: str, day: str | None = None) -> str:
     return f"{day}-{max(taken, default=0) + 1:02d}-{slugify(slug)}"
 
 
-def ensure_ignored(root: Path) -> None:
-    """Add cycles/*/.work/ to the repo's .gitignore when missing."""
+IGNORE_WHY = "# cycle working files (live decks, run logs, screenshots)"
+
+
+def ensure_ignored(root: Path, rules: tuple[str, ...] = (IGNORE_LINE,), why: str = IGNORE_WHY) -> bool:
+    """Add rules (default cycles/*/.work/) to the repo's .gitignore when the first one is missing; True if written."""
     file = root / ".gitignore"
     text = file.read_text(encoding="utf-8") if file.exists() else ""
-    if IGNORE_LINE not in text.splitlines():
-        file.write_text(text.rstrip("\n") + ("\n" if text else "")
-                        + f"# cycle working files (live decks, run logs, screenshots)\n{IGNORE_LINE}\n",
-                        encoding="utf-8")
+    if rules[0] in text.splitlines():
+        return False
+    file.write_text(text.rstrip("\n") + ("\n" if text else "") + "\n".join((why, *rules)) + "\n", encoding="utf-8")
+    return True
 
 
 def new(root: Path, slug: str) -> Path:

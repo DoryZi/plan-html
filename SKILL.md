@@ -15,6 +15,25 @@ boundaries, decisions, or steps with a "+ Add" button per section, and strike
 out any card (✕) to remove it. Added cards come back tagged `userAdded`;
 struck cards simply vanish from the round.
 
+## Depth: quick, standard or deep
+
+`/plan-html quick | standard | deep` sets how much the deck asks; **standard** when not given. The
+depth caps the `needs-you` decisions in one round:
+
+| Depth | `needs-you` decisions per round |
+|---|---|
+| quick | 3 |
+| standard | 6 |
+| deep | no cap |
+
+Past the cap, the lowest-stakes forks become `agent-call`, each with its pick stated in `summary`
+(and `recommended` set to it), so they wait in Everything else where the user can still change them.
+Rank by stakes: what is hardest to undo, costs the most, or changes what the user sees stays
+`needs-you`. Intents and their done lines are never cut by the cap, and neither are boundaries; the
+cap counts decisions only. Grill questions on an intent (`agentQuestions`) do not count either, but
+keep them few in a quick plan. At any point the user can press **Decide the rest for me**: every
+open `needs-you` decision with a `recommended` takes it, marked as the agent's pick.
+
 ## Running in Codex or Pi
 
 Written for Claude Code. In Codex or Pi, follow it with three swaps (Pi finds this skill in
@@ -33,7 +52,8 @@ Written for Claude Code. In Codex or Pi, follow it with three swaps (Pi finds th
 1. **The deck IS the deliverable. Never print the plan as markdown in the
    terminal.** No plan dumps, no "here's a summary of the plan" walls of text,
    no markdown decision lists. Everything the user needs to read goes into
-   `plan.json` and is rendered by the deck.
+   `plan.json` and is rendered by the deck. One exception: after Finalize, show the summary
+   `finalize_plan.py` prints (the Check page as plain text), as is (step 4 of the loop).
 2. **Terminal output is status lines only**, a few short lines per round:
    what stage you're in, the deck URL, the round number, and (between rounds)
    a one-line note of what changed. Nothing else.
@@ -186,17 +206,24 @@ contained tasks. The user can drop any boundary with its "Not needed" button.
   as a highlighted banner at the top of the deck. If you can't write it in
   one sentence, the plan isn't understood yet.
 
-- **GRILL THE USER — hard, but proportionate.** The round-1 deck must
-  interrogate the user: turn every real assumption, ambiguity, and unstated
-  requirement into a `needs-you` decision card. Cover (where they genuinely
-  apply): who/what uses this, edge cases, failure modes, cost/limits,
-  security, what NOT to build, and what "done" looks like. Challenge the
-  user's framing when you disagree — present the conflict as a card with your
-  counter-position in `building`/`tradeoffs`. If an answer comes back vague,
-  re-ask it sharper in the next round; don't build on a vague answer.
-  **Scale the grilling to scope and risk**: a contained task earns a handful
-  of sharp cards, not an inquisition — never manufacture questions to fill
-  the deck.
+- **GRILL THE USER: hard, but inside the depth cap.** Before writing the deck, list every real
+  assumption, ambiguity and unstated requirement. Cover (where they genuinely apply): who or what
+  uses this, edge cases, failure modes, cost and limits, security, what NOT to build, and what
+  "done" looks like. Then rank the list by stakes: the top ones, up to the cap of the depth (quick
+  3, standard 6, deep no cap, see Depth), become `needs-you` decisions; the rest become `agent-call`
+  cards with your pick stated, so the user can still overturn them in Everything else. Never drop a
+  fork silently, and never put a high-stakes fork under the cap line to make room. Challenge the
+  user's framing when you disagree: present the conflict as a card with your counter-position in
+  `building` and `tradeoffs`. If an answer comes back vague, re-ask it sharper in the next round
+  (it counts against that round's cap); don't build on a vague answer. **Scale to scope and
+  risk:** the cap is a ceiling, not a target. A contained task earns a handful of sharp cards;
+  never manufacture questions to fill the deck.
+- **Every `needs-you` decision says why it needs the user and what you would pick.** Give it a
+  `why` (the reason, read after "Needs you because": what the answer changes for the user) and,
+  when you have a view, `recommended` (the option's label or key). Give it 2 or 3 options, each a
+  label and one line of cost in `caption` ("Follows you to every device. Needs one new column.").
+  Leave `recommended` out only when you truly have no view: Decide the rest for me then leaves the
+  card open for the user.
 
 - **The loop must converge — balance looping against finishing.** Every
   round should shrink the open set, not grow it sideways. New cards in round
@@ -213,6 +240,15 @@ contained tasks. The user can drop any boundary with its "Not needed" button.
   result) to it, it's not an intent yet — sharpen it. Intents replace
   acceptance criteria; they are user-editable in the deck, so write them to
   be edited.
+  - **Write a `done` line for every intent.** One plain sentence a person could
+    watch happen: "I pick Dark in Settings, reload the page, and the app is still
+    dark." Never "works well", "is fast", "is reliable" or "is handled": name what
+    you would see, click or count. It is the centre of the deck: the Outcome screen
+    shows it on each intent row with a "That is right" button, the Decisions
+    screen shows it as a strip above each decision whose `dependsOn` names that
+    intent, and the Check page lists every intent with it before anything is
+    built. `verify` stays the command that proves it; a plan without `done`
+    shows `verify.expected` instead, so write that one observable too.
   - **Grill clarifying questions ON the intent (`agentQuestions[]`).** When an
     intent is fuzzy, attach pointed clarifying questions directly to it — who
     uses it, what "done"/"revert"/"approve" concretely mean, edge cases — and
@@ -223,8 +259,7 @@ contained tasks. The user can drop any boundary with its "Not needed" button.
     `grill[]` (each `{id, q, answer}`) — read them and tighten the intent (and
     its `verify`) next round. Soft-gated: unanswered grill questions are
     surfaced and counted but do NOT block Finalize.
-- **`discovered[]` — what exploring turned up (optional, shown after the
-  intents).** A finding from Stage 2 that changes or informs the plan: existing
+- **`discovered[]`: what exploring turned up (optional, in Everything else).** A finding from Stage 2 that changes or informs the plan: existing
   code that already does part of this, a constraint you didn't know about, an
   assumption that turned out wrong. Purely informational — no approve/reject,
   nothing to decide — so it never gates Finalize. Each card carries `finding`
@@ -232,7 +267,7 @@ contained tasks. The user can drop any boundary with its "Not needed" button.
   `source` (where you found it, e.g. a file path). Only add one when it
   actually changes how the user should read the rest of the plan — not a
   running log of every file you opened.
-- **`boundaries[]` — the fence (optional, shown after the intents).** What's in
+- **`boundaries[]`: the fence (optional, on the Outcome screen under the intents).** What's in
   scope, what's out of scope, and what must not be touched. One boundary per
   card, written as a testable statement. When present, boundaries gate
   Finalize — the user must agree to each, rewrite it, or drop it.
@@ -272,7 +307,8 @@ contained tasks. The user can drop any boundary with its "Not needed" button.
   look alone (a layout, a component) presents **2–3 alternative mocks inline as its options**: option
   objects `{"label", "caption", "html", "width", "height"}` for hi-fi HTML mocks (prefer these), or
   `{"label", "caption", "viewBox", "svg"}` for lo-fi wireframes (fallback). The deck renders `html` inline
-  in a sandboxed, auto-scaled, zoomable iframe, in its own **"🎨 Design mocks"** section near the top.
+  in a sandboxed, auto-scaled, zoomable iframe, in that decision's open card on the **Decisions**
+  screen, right under its why line (in a section with the plain "Design mocks" label in All view; one card at a time in Focus).
   Either way the user picks a design by clicking a mock, not by imagining one from prose, and nothing goes
   out as attachments or links.
 
@@ -318,9 +354,11 @@ contained tasks. The user can drop any boundary with its "Not needed" button.
   first** (Stage 3a: a working prototype), not mocks. Mocks stay for a single layout pick.
 - **`decisions[]` — the forks.** Any place the design could go more than one
   way: approach, library, boundary, what to defer, how much freedom the agent
-  gets. Mark `needs-you` vs `agent-call` vs `fyi`. Use `dependsOn` to link a
+  gets. Mark `needs-you` vs `agent-call` vs `fyi`. Only `needs-you` cards (and design
+  questions) are on the Decisions screen; `agent-call` and `fyi` cards wait in Everything
+  else, where the user can still change them. Use `dependsOn` to link a
   decision to the intents/decisions it hangs off — the deck shows the user
-  their own answers on linked cards.
+  their own answers on linked cards, and the done line of a linked intent above the card.
 - **`steps[]`** — numbered implementation steps, each tagged with the intent
   it serves. Steps are derived: when a round changes an intent or decision,
   update the steps to match — they reshape every round and only lock at
@@ -366,7 +404,8 @@ of truth; the page is a live view of it (SSE), and you keep it current.
    template), pass `--port <fixed>` so the same tunnel URL keeps working across
    restarts. Otherwise omit it.
 
-   **Don't miss the final event.** On **Finalize**/**Send to agent** the deck
+   **Don't miss the final event.** On **Confirm and build this** or **Send back for another round** (both on the
+   deck's Check page) the deck
    POSTs the round and the browser shows a "handed back to the agent — you can
    close this tab" page (it can't reliably close a user-opened tab, so the page
    IS the signal, not an auto-close). Because the server runs in the background,
@@ -387,11 +426,12 @@ of truth; the page is a live view of it (SSE), and you keep it current.
      goes on, and they answer it there. Never re-ask what the pick settled. Picks on other cards need
      nothing until the round. (From the bubble no agent watches the open deck: a pick's rewrite and any
      new question come with the next round, or at Finalize.)
-   - the full round object on **Send to agent** / **Finalize plan**.
+   - the full round object on **Send back for another round** (`send-round`) / **Confirm and build this** (the
+     finalize round), both on the Check page.
    - `{"action":"timeout",...}` if the idle timeout hits.
 
    - `{"action":"transcript","name","file","words"}` — the user pressed **Upload transcript** at the top of
-     the deck and gave you a transcript of themselves talking about this work (a recording, a saved
+     the deck (in its More menu) and gave you a transcript of themselves talking about this work (a recording, a saved
      discussion; .txt, .md, .srt or .vtt). The server saved it under `transcripts/` next to the plan; `file`
      is its path. Read the whole file and **rebuild the deck from it now**, the way a finished interview
      rebuilds it (below): `goal`, `summary` and `intents[]` in their words, each with a real `verify`; what
@@ -575,10 +615,13 @@ of truth; the page is a live view of it (SSE), and you keep it current.
    - `choice` — a button pick (`approve` / `reject` / `agent` / a custom
      option label / a mock label). `null` is fine if `answer` has text:
      **free text is a full answer**, treat it with the same weight as a
-     button. (The user can pick any text choice straight from the collapsed
-     card via inline quick-answer buttons — same `choice` either way.)
+     button. (A closed decision row has one quick action, Accept with the
+     `recommended` pick; same `choice` either way.)
+   - `decidedByAgent: true`: present only when the user pressed **Decide the rest for me** and did
+     not pick on that card afterwards. `choice` is then your `recommended` option: the user let you
+     decide, so build it, and say in the round-status line how many picks were yours.
    - `answer` — the user's own words: detail, redirect, or a standalone
-     answer. Always read it; it overrides/refines the button.
+     answer (a decision's one box, "This is my answer"). Always read it; it overrides/refines the button.
    - `question` — the user needs an answer before deciding. **Answer it in
      the card's `thread`** (see below), don't make them dig in the terminal.
    - `thread` — the card's Q&A history (`[{role,text},…]`), present only when
@@ -632,10 +675,14 @@ of truth; the page is a live view of it (SSE), and you keep it current.
    something is unclear (the live `.work/plan.json` stays a working file). An older cycle's final plan.json becomes a
    plan.md with `finalize_plan.py --plan <its plan.json>` (no `--round`). The picked screens are the target the build matches, and the
    next cycle starts from it. A follow-up round after a build writes the final file
-   again (same path). Then briefly restate (2–4 lines max) what was decided where
-   it diverged from your defaults, and proceed to build. After each step, run
+   again (same path). After the paths the script prints the deck's Check page as plain
+   text: each intent with its done line, each boundary, each decision with the pick or
+   typed answer. **Show that printed summary to the user as is** (copy it into your
+   reply, unchanged, so they can check what was applied without reading JSON), then
+   proceed to build. After each step, run
    `/verify --cycle <step number>` against the final plan (and its intent/spec if
-   any); fix FIX FIRST items before the next step. Do **not** re-dump the plan.
+   any); fix FIX FIRST items before the next step. Apart from that summary, do **not**
+   re-dump the plan.
 
 5. **If `action` is `"timeout"`** (exit code 1) — the user stepped away.
    Their partial answers are in `saved` and on disk. Say so in one line and
@@ -646,7 +693,7 @@ of truth; the page is a live view of it (SSE), and you keep it current.
    plan didn't cover. When that happens: set `"followUp": true`, bump
    `round`, add ONLY the new `needs-you` cards (keep the locked sections for
    reference — don't re-open settled decisions), and re-serve. The deck shows
-   a follow-up banner and the Finalize button becomes **"Resume build"** —
+   a follow-up banner and the confirm button on the Check page becomes **"Resume build"**:
    in follow-up rounds only the new `needs-you` cards gate it; settled
    intents/boundaries stay locked and don't re-gate. (A follow-up intent or
    boundary can be marked `"status": "needs-you"` to gate again.)
@@ -682,6 +729,7 @@ of truth; the page is a live view of it (SSE), and you keep it current.
       "title": "Answers survive interruptions",  // short card title
       "intent": "I want every answer I give to survive a closed tab, a timeout, or a reboot. (markdown ok)",
       "journey": "add-email",                      // optional, design first: the walk-through it comes from; its screens show next to the words, ▶ Show me plays it
+      "done": "I close the tab mid-answer, reopen the deck, and my answer is still there.",  // what done looks like: one sentence you could watch happen (falls back to verify.expected)
       "verify": { "method": "e2e", "command": "…exact command…", "expected": "…observable result…" },
       "agentQuestions": [                          // optional — grill the user to sharpen this intent
         { "id": "scope", "q": "Does *every* answer include drag-order, or just card picks? (markdown ok)" }
@@ -690,7 +738,7 @@ of truth; the page is a live view of it (SSE), and you keep it current.
     }
   ],
 
-  "discovered": [                                // optional — findings from exploring, shown after intents
+  "discovered": [                                // optional: findings from exploring, in Everything else
     {
       "id": "found-ratelimiter",
       "title": "There's already a rate limiter",
@@ -708,12 +756,16 @@ of truth; the page is a live view of it (SSE), and you keep it current.
       "title": "How decisions return to the agent",
       "status": "needs-you",                     // needs-you | agent-call | fyi
       "summary": "one line shown on the collapsed card",
+      "why": "it decides whether the choice follows people across devices",  // optional (give it on every needs-you): shown as "Needs you because ..." under the question
+      "recommended": "On the account",           // optional: the option you would pick, by label or key (or approve / reject / agent);
+                                                 // marked "Recommended", the closed row's one action is "Accept: <it>", and Decide the rest for me picks it
       "building": "what we're building for this decision (markdown ok)",
       "tradeoffs": ["**option A**: …", "**option B**: …"],   // optional, markdown ok
       "verify": "how we'll prove this was right",            // optional, string or {method,command,expected}
-      "options": ["Blocking server", "Watched file"],        // optional; replaces Approve/Reject/Your-call
+      "options": ["Blocking server", "Watched file"],        // optional; replaces Approve/Reject/Your-call; 2 or 3
+      // an option can carry its cost in one line: {"label": "On the account", "caption": "Follows you to every device. Needs one new column."}
       // UI decisions: options are mock objects instead — the user clicks a mock to pick it.
-      // These cards auto-render in the dedicated "Design mocks" section, expanded, zoomable.
+      // These cards render in the "Design mocks" section of the Decisions screen, zoomable.
       // PREFER hi-fi HTML that reuses the real app's theme tokens + component classes,
       // so the mock looks like the product. Same width/height across alternatives.
       // "options": [
@@ -786,14 +838,43 @@ Notes:
 - `options` reads better than Approve/Reject when the decision is a concrete
   pick between named approaches.
 - The diagram is data (`nodes` and `edges`); the deck draws it. No mermaid, no CDN.
+- **How the deck reads.** Three screens, with a small rail at the top (1 Outcome, 2 Decisions,
+  3 Check); moving between them is never blocked, and nothing is open on first load.
+  **Outcome:** the goal, each intent as a collapsed row with its done line, "That is right" and
+  "Rewrite or ask the agent", then the fence. An opened intent or fence row answers like a decision:
+  its choices, one text box with **This is my answer** (`answer`) and **Ask** (`question`), the thread
+  under it, and **Rewrite** by the words to change the intent or boundary in place (`edit`). **Decisions:** the `needs-you` cards and design questions, in **Focus** (one
+  card, "2 of 5", Back and Next named for where they go) or **All** (the list, collapsed); the
+  deck remembers the choice. An open decision reads top to bottom: the question, one quiet "Needs
+  you because" line (`why`), the options as rows (label and one line of cost, the `recommended` one
+  marked), one text box with **This is my answer** (stored as `answer`) and **Ask** (a question to
+  you), the thread under it, and one closed **Why** fold with `building`, `tradeoffs` and the rest.
+  A closed row shows the title, the summary (or the pick) and one action, "Accept: <recommended>".
+  **Decide the rest for me** (Decisions foot and Check page) sets every open `needs-you` decision
+  that has a `recommended` to it, marked as the agent's pick (`decidedByAgent` in the round); it
+  says how many are left. Only what needs the user carries the accent colour. **Check:** the plan in short statements (each intent with its done
+  line, each boundary, each pick), each with Change (opens that card, returns to Check), and the
+  one confirm button, **Confirm and build this** (Lock the design / Resume build in those rounds),
+  with **Send back for another round** (a `send-round`, no confirm) quietly to its left.
+  **Everything else** (one button at the top) is a drawer with tabs: the agent's calls, findings,
+  steps, the diagram, the final checks and the note for the next round. Nothing in it gates.
+  **More** (next to it) holds Summary, How it works, Interview me, Upload transcript, the theme and
+  the date and round. There is no floating dock and no section list; the save state is a small mark
+  by the title. The sub line under the goal says about how long it takes: 45 seconds a `needs-you` card.
+- **Working files stay out of git.** When the live plan sits in a git repo, `serve_plan.py` adds an
+  ignore rule to that repo's `.gitignore`, once: `cycles/*/.work/` for a deck in a cycle, else only
+  the files the deck writes next to the plan (the saved answers, the questions, uploaded
+  transcripts). Anything else in that folder stays visible to git. Outside a repo, or for a folder
+  git already tracks files in, it writes nothing.
 
 ## Rules
 
 **DO:**
 - Run every stage in order: context → understand → explore → (design first when the UI matters) → plan → serve.
-- Grill hard in round 1: every real assumption becomes a card; vague answers
-  get re-asked sharper, never built on — but scale it to scope, and never
-  invent questions to keep the loop alive.
+- Grill hard in round 1, inside the depth cap: every real assumption becomes a card, but only the
+  top ones up to the cap (quick 3, standard 6, deep no cap) are `needs-you`; the rest become
+  `agent-call` with the pick stated. Vague answers get re-asked sharper, never built on. Scale it
+  to scope, and never invent questions to keep the loop alive.
 - Converge: each round shrinks the open set; when nothing real is left,
   recommend Finalize instead of another round.
 - Always include `intents[]` (one outcome + why + verify each) and a
@@ -808,6 +889,9 @@ Notes:
   raise it as a new decision — don't silently widen scope.
 - Surface every real fork as a decision with tradeoffs; link related cards
   with `dependsOn`.
+- Give every `needs-you` decision a `why`, a `recommended` when you have a view, and 2 or 3 options
+  with a one-line `caption` each; keep the `needs-you` count within the depth's cap (quick 3,
+  standard 6, deep no cap), the rest as `agent-call` with the pick stated.
 - Answer every user question in the card's `thread` on the next round.
 - Keep each card's `title`/`summary` in sync with its content — when the
   meaning changes, rewrite the title; never leave a stale handle.
@@ -819,12 +903,14 @@ Notes:
 
 **DON'T:**
 - Print the plan, findings, or decision lists as markdown in the terminal —
-  the deck is the only plan surface.
+  the deck is the only plan surface. (The one list you show is the summary
+  `finalize_plan.py` prints after Finalize.)
 - Auto-advance stages without approval, or skip the understanding phase.
 - Write production/test code — that's the build phase's job.
 - Mark a real fork `agent-call` just to avoid asking — if it changes what you
   build and you have no clear default, it's `needs-you`.
-- Add external CDNs/scripts to the deck — it must open offline.
+- Add external assets (scripts, fonts, CDNs) to the deck unless they really help or make it nicer,
+  and never without a fallback: the deck must still open and work fully offline when they are missing.
 - Write mock files to disk or send mocks as attachments/links — every visual
   renders inline in the deck (svg/html options, diagrams). The only files are the
   design prototype, in the plan's `files/proto/`.

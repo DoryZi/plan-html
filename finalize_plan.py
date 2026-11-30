@@ -18,6 +18,10 @@ so the prototype stays as the record of the agreed design (the next cycle starts
 plan is written next to the given one as `YYYY-MM-DD-<slug>-plan.md` and `-plan.json`. Without `--round` only
 plan.md is written (the given plan.json is already the final one). The live plan.json and the answers and
 questions files next to it are working files, never committed.
+
+After the paths it prints a summary: the deck's Check page as plain text (each intent with its done line, each
+boundary, each decision with the pick or typed answer), for the agent to show the user as is. A pick the deck's
+Decide the rest for me made (`decidedByAgent` on the round's card) reads as the agent's pick in both.
 """
 
 from __future__ import annotations
@@ -33,7 +37,9 @@ from pathlib import Path
 SECTIONS = ("intents", "boundaries", "discovered", "decisions", "steps")
 KIND_SECTION = {"intent": "intents", "boundary": "boundaries", "discovered": "discovered",
                 "decision": "decisions", "step": "steps"}
-FINAL_KEYS = ("choice", "answer", "edit", "grill", "thread", "priority")
+FINAL_KEYS = ("choice", "answer", "edit", "grill", "thread", "priority", "decidedByAgent")
+# the fence's "drop it" answer, in the deck's words and in the old words a saved answer may still hold
+NOT_NEEDED = ("Not needed, drop it", "Not needed \u2014 drop it")
 
 
 def last_finalize(text: str) -> dict:
@@ -134,6 +140,8 @@ def _said(final: dict) -> str:
     choice = final.get("choice")
     if choice == "reject":
         parts.append("not as written")
+    elif choice in NOT_NEEDED:
+        pass  # a dropped fence: plan.md lists it under Dropped from the fence
     elif choice and choice not in ("approve", "agree"):
         parts.append(f"picked {_flat(choice)}")
     if final.get("answer"):
@@ -142,6 +150,23 @@ def _said(final: dict) -> str:
         parts.append(f'rewrote it: "{_flat(final["edit"])}"')
     parts += [f'asked "{_flat(g.get("q"))}": "{_flat(g.get("answer"))}"' for g in final.get("grill") or [] if g.get("answer")]
     return "; ".join(parts)
+
+
+def why_line(card: dict) -> str:
+    """Why a decision needs the user, as the deck shows it: "Needs you because ..." ("" when it has no `why`)."""
+    why = _flat(card.get("why"))
+    if not why:
+        return ""
+    line = why if why.lower().startswith("needs you") else f"Needs you because {why}"
+    return line if line[-1] in ".!?" else line + "."
+
+
+def _option(option: object) -> str:
+    """One option in one line: its label, and its line of cost in brackets when it has one."""
+    if not isinstance(option, dict):
+        return _flat(option)
+    label = _flat(option.get("label") or option.get("key"))
+    return f"{label} ({_flat(option['caption'])})" if option.get("caption") and not option.get("steps") else label
 
 
 def _thread(thread: list | None) -> str:
@@ -209,10 +234,19 @@ def plan_md(final: dict) -> str:
             lines += _answers(c)
         lines.append("")
     boundaries = [c for c in final.get("boundaries", []) if isinstance(c, dict)]
-    if boundaries:
+    # a fence the user dropped ("Not needed", in today's words or the old saved ones) is not a live boundary
+    dropped = [c for c in boundaries if (c.get("final") or {}).get("choice") in NOT_NEEDED]
+    live = [c for c in boundaries if c not in dropped]
+    if live:
         lines += ["## Boundaries", ""]
-        for c in boundaries:
+        for c in live:
             lines.append(f"- **{_flat(c.get('title'))}**: {_text(c, 'boundary')}")
+            lines += [ln.replace("   ", "  ", 1) for ln in _answers(c)]
+        lines.append("")
+    if dropped:
+        lines += ["## Dropped from the fence", "", "Not part of this plan: the user said these are not needed.", ""]
+        for c in dropped:
+            lines.append(f"- {_flat(c.get('title'))}: {_text(c, 'boundary')}")
             lines += [ln.replace("   ", "  ", 1) for ln in _answers(c)]
         lines.append("")
     decisions = [c for c in final.get("decisions", []) if isinstance(c, dict)]
@@ -221,12 +255,16 @@ def plan_md(final: dict) -> str:
         for c in decisions:
             pick = (c.get("final") or {}).get("choice")
             lines += [f"### {_flat(c.get('title'))} (`{c.get('id')}`)", ""]
-            if pick and pick not in ("approve", "agree"):
+            if pick and (c.get("final") or {}).get("decidedByAgent"):  # Decide the rest for me: the recommended option
+                lines.append(f"**Agent's pick: {_flat(CHOICE_NAMES.get(pick, pick))}.**")
+            elif pick and pick not in ("approve", "agree"):
                 lines.append(f"**Picked: {_flat(pick)}.**")
-            lines += [t for t in (_flat(c.get("summary")), _flat(c.get("building"))) if t]
+            lines += [t for t in (why_line(c), _flat(c.get("summary")), _flat(c.get("building"))) if t]
+            if c.get("recommended"):
+                lines.append(f"**Recommended: {_flat(c['recommended'])}.**")
             lines += [f"- {_flat(t)}" for t in c.get("tradeoffs") or []]
             if c.get("options"):
-                lines.append("- Options: " + "; ".join(_flat(o.get("label") if isinstance(o, dict) else o) for o in c["options"]))
+                lines.append("- Options: " + "; ".join(_option(o) for o in c["options"]))
             final_c = dict(c.get("final") or {}, choice=None)
             said = _said(final_c)
             talk = _thread((c.get("final") or {}).get("thread") or c.get("thread"))
@@ -280,6 +318,54 @@ def plan_md(final: dict) -> str:
     return "\n".join(lines)
 
 
+def done_line(intent: dict) -> str:
+    """What done looks like for an intent: its `done` line, else its check's expected result."""
+    verify = intent.get("verify")
+    return _flat(intent.get("done") or (verify.get("expected") if isinstance(verify, dict) else ""))
+
+
+AGENT_CALLS = ("agent-call", "fyi")
+CHOICE_WORDS = {"approve": "approved", "agree": "approved", "reject": "change it", "agent": "the agent decides"}
+CHOICE_NAMES = {"approve": "Approve", "agree": "Approve", "reject": "Reject / change", "agent": "Your call, agent"}
+
+
+def _pick(card: dict) -> str:
+    """A decision's answer in plain words: the pick and the typed answer, or who decides when there is none."""
+    final = card.get("final") or {}
+    choice, answer = final.get("choice"), _flat(final.get("answer"))
+    said = " ".join(t for t in (_flat(CHOICE_WORDS.get(choice, choice)) if choice else "",
+                                f'"{answer}"' if answer else "",
+                                "(agent's pick)" if choice and final.get("decidedByAgent") else "") if t)
+    if said:
+        return said
+    return "the agent decides" if card.get("status") in AGENT_CALLS else "not answered, the agent decides"
+
+
+def summary(final: dict) -> str:
+    """The deck's Check page as plain text: each intent with its done line, each boundary, each decision with its
+    pick or typed answer. finalize prints it so the user can see in the terminal what was applied."""
+    lines = ["Check your plan", "", "You want, and done when:"]
+    for c in (c for c in final.get("intents", []) if isinstance(c, dict)):
+        rewrite = (c.get("final") or {}).get("edit")
+        lines.append(f"- {_flat(c.get('title'))}. Done when: {done_line(c) or 'not written yet'}"
+                     + (f' You rewrote it: "{_flat(rewrite)}"' if rewrite else ""))
+    boundaries = [c for c in final.get("boundaries", []) if isinstance(c, dict)]
+    if boundaries:
+        lines += ["", "The fence:"]
+        for c in boundaries:
+            choice = (c.get("final") or {}).get("choice")
+            note = " (dropped)" if choice in NOT_NEEDED else " (change it)" if choice == "reject" else ""
+            lines.append(f"- {_flat(c.get('title'))}: {_text(c, 'boundary')}{note}")
+    # an FYI only tells you something: there is nothing to decide, so it is not part of what you check
+    decisions = [c for c in final.get("decisions", []) if isinstance(c, dict) and c.get("status") != "fyi"]
+    yours = [c for c in decisions if c.get("status") not in AGENT_CALLS]
+    agents = [c for c in decisions if c.get("status") in AGENT_CALLS]
+    for head, group in (("Your picks:", yours), ("The agent's calls:", agents)):
+        if group:
+            lines += ["", head] + [f"- {_flat(c.get('title'))}: {_pick(c)}" for c in group]
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     """Read the plan (and the finalize round), write plan.md, print its path."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -310,6 +396,8 @@ def main(argv: list[str] | None = None) -> int:
     if out == args.plan.parent.parent / "plan.md" and files.is_dir():  # a cycle's plan: its files/ paths must work
         shutil.copytree(files, out.with_name("files"), dirs_exist_ok=True)
         print(out.with_name("files"))
+    print()
+    print(summary(final), end="")
     return 0
 
 

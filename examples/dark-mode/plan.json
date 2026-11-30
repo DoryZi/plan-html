@@ -65,7 +65,9 @@
       }
      ]
     }
-   ]
+   ],
+   "why": "it decides where people find the switch, and whether they can follow their device",
+   "recommended": "A"
   },
   {
    "id": "fork-save",
@@ -78,9 +80,17 @@
     "**On this device**: nothing to build on the server. Each device has to be set once."
    ],
    "options": [
-    "On the account",
-    "On this device"
-   ]
+    {
+     "label": "On the account",
+     "caption": "Follows you to your phone. Needs one new field and one API call."
+    },
+    {
+     "label": "On this device",
+     "caption": "Nothing to build on the server. Each device is set once."
+    }
+   ],
+   "why": "it decides whether the choice follows you to your other devices",
+   "recommended": "On the account"
   }
  ],
  "diagram": {
@@ -140,7 +150,8 @@
     "method": "browser test",
     "command": "pytest -k theme_stays",
     "expected": "Choose Dark, reload: the page is still dark."
-   }
+   },
+   "done": "I pick Dark, reload the page, and it is still dark."
   },
   {
    "id": "i-system",
@@ -150,7 +161,8 @@
     "method": "browser test",
     "command": "pytest -k theme_follows_system",
     "expected": "With no choice saved and the device set to dark, the page opens dark."
-   }
+   },
+   "done": "With nothing picked and my laptop set to dark, Snippets opens dark."
   }
  ],
  "boundaries": [

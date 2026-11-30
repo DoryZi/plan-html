@@ -112,6 +112,30 @@ The plan shapes what you get back more than anything else you give the agent.
 - **Less variance.** A tight plan narrows what the agent can get wrong, even when your CLAUDE.md or AGENTS.md is weak.
 - **Coming next:** verification loops built into the plan.
 
+<!-- plan-files:start -->
+## plan.md and plan.json
+
+When you press **Confirm and build this**, the skill writes two files with the same plan:
+
+- **`plan.md`** is the one to read. Goal, each intent with its done line and its check, the fence, every decision
+  with your pick and the discussion, the steps and the final checks table. Builders work from it.
+- **`plan.json`** is the same plan as data: the deck's plan with every answer folded in. `plan.md` points to it
+  for anything unclear, and the next round or cycle reads it.
+
+Where they go, and when `plan.md` is overwritten:
+
+- A deck in a cycle (`cycles/YYYY-MM-DD-NN-<slug>/.work/`) writes the cycle's own `plan.md` and `plan.json`.
+  Finalizing that cycle again (a follow-up round after a build) **overwrites** them. A **new cycle** gets a new
+  folder, so the earlier plan is **never overwritten**.
+- A deck anywhere else writes `YYYY-MM-DD-<slug>-plan.md` and `-plan.json` next to the live plan. Finalizing
+  again **on the same day with the same name overwrites** them; another day or another name writes new files.
+
+The saved answers, the questions and uploaded transcripts are never committed: when the deck is served inside a
+git repo, the skill adds an ignore rule for them to `.gitignore` on its own. In a cycle that rule covers the whole
+`.work/` folder. Anywhere else it covers only those files, so the live `plan.json` and anything else you keep in
+that folder stay visible to git.
+<!-- plan-files:end -->
+
 ## Also in the box
 
 - **Answer your way.** Click a button or type your own words. Ask a question on any card and the agent replies in place.

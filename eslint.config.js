@@ -10,7 +10,7 @@
 import js from "@eslint/js";
 
 const browserGlobals = {
-  window: "readonly", document: "readonly", localStorage: "readonly",
+  window: "readonly", document: "readonly", localStorage: "readonly", sessionStorage: "readonly",
   fetch: "readonly", EventSource: "readonly", setTimeout: "readonly",
   clearTimeout: "readonly", requestAnimationFrame: "readonly",
   console: "readonly", performance: "readonly", URLSearchParams: "readonly",
