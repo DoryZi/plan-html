@@ -2,8 +2,32 @@
 
 All notable changes to **plan-html** are documented here.
 
-## Unreleased
+## v0.4.0 (2026-12-01)
 
+### A calmer deck: three screens
+- **Outcome, Decisions, Check.** The deck is three screens instead of one long
+  page. The first shows the goal, what done looks like and the fence, with
+  nothing expanded. Steps and other reference material sit under
+  **Everything else**.
+- **A done line per outcome.** Each outcome says in plain words when it is
+  done.
+- **One decision at a time.** **Focus** shows one decision with a count,
+  **All** shows the list. The deck remembers which one you chose.
+- **One box per card.** An open card is the question, why it needs you, the
+  options with the recommended one marked, and one box to answer or ask. Words
+  you typed and did not send are saved and become that card's answer.
+- **Decide the rest for me.** Sets every open decision that has a recommended
+  option to it, marked as the agent's pick.
+- **Check your plan.** The Check screen lists every outcome, the fence and
+  your picks before you confirm, each with a Change link. After you confirm,
+  the agent prints the same choices in plain words.
+- **Working files stay out of git.** In a git repo the deck adds an ignore
+  rule for its own working files (answers, questions, transcripts) and leaves
+  the rest of the folder alone.
+- **README: plan.md and plan.json.** What the two files are, where they go and
+  when `plan.md` is overwritten.
+
+### Also in this release
 - **Flow diagrams drawn by the deck.** A plan now gives its diagram as boxes
   and arrows (`diagram: { nodes, edges }`) with no coordinates. The deck
   places the boxes, fits the text, colours each box by kind (screen, API,
