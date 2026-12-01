@@ -4,7 +4,7 @@
 
 **[Install](#install)** · [Try a ready-made plan](#try-it-without-an-agent) · [Demo on YouTube](https://youtu.be/cFwvulWoTE4) · [Why I built it](https://doryzidon.com/blog/stop-approving-plans-you-didnt-read)
 
-![A 40 second walk through a small plan: try the mock screens, pick one, answer the cards, see the flow, finalize](docs/img/demo.gif)
+![A 40 second walk through a small plan: agree what done looks like, try the mock screens, pick one, check the plan, confirm](docs/img/demo.gif)
 
 plan-html turns your coding agent's plan into a page in your browser. You click
 through mock screens of the app, answer the open questions and fix what it got
@@ -68,8 +68,8 @@ git clone https://github.com/DoryZi/plan-html && cd plan-html
 python3 serve_plan.py --plan examples/dark-mode/plan.json
 ```
 
-It opens in your browser. Click the mock screens, pick an option, answer a few
-cards.
+It opens in your browser. Agree what done looks like, try the mock screens, pick
+an option and check the plan.
 
 ## See both sides before it builds
 
@@ -79,28 +79,37 @@ through it, pin a note to a button, and pick the one you want.
 
 ![A design question in the deck: two ways to add dark mode, each shown as a strip of mock screens with Try it and Pick buttons](docs/img/mock-screens.png)
 
-**The back end: see how it flows.** Every plan opens with a diagram of what
-happens behind the screens, from the first request to the last step. Click a
-box and the card that decides it opens.
+**The back end: see how it flows.** Every plan has a diagram of what happens
+behind the screens, from the first request to the last step. It sits under
+**Everything else**. Click a box and the card that decides it opens.
 
-![The shape of it: four boxes from the Settings screen, through saving the choice, to every page reading it](docs/img/flow.png)
+![The flow diagram: four boxes from the Settings screen, through saving the choice, to every page reading it](docs/img/flow.png)
 
 Screens and flows in one plan, so you check the work end to end. You find out it
 is wrong in a minute, not after the build.
 
-## What you settle before it builds
+## Three screens, then it builds
 
 | | |
 |---|---|
-| **Intent** | What you actually want. The agent writes down what it understood, and you correct it. |
-| **Boundaries** | What it must respect and what it must not touch. |
-| **Decisions** | The forks in the design. Decide them yourself, or leave any of them to the agent. |
-| **Steps and the finish line** | The workflow it will follow, and the checks that prove the work is done. |
+| **1. Outcome** | What you want, each with a plain "done when" line, and the fence: what must not change. The agent writes down what it understood, and you correct it. |
+| **2. Decisions** | The forks in the design, one at a time. Pick an option, say it your own way or ask a question. Leave the rest to the agent with **Decide the rest for me**. |
+| **3. Check** | Every outcome and every pick on one screen, each with a **Change** link. Nothing is built until you confirm. |
 
-![Intent, boundary and decision cards, each answered with one click](docs/img/cards.png)
+The deck opens on the first screen with nothing expanded.
+
+![The Outcome screen: the goal, two outcomes with a done-when line each, and the fence](docs/img/outcome.png)
+
+The steps the agent will follow and the checks that prove the work is done sit
+under **Everything else**. Nothing there needs an answer.
+
+The last screen is the whole plan before anything is built. After you confirm,
+the agent prints the same summary in the chat.
+
+![Check your plan: what you want, the fence and your two picks, each with a Change link, above the Confirm and build this button](docs/img/check.png)
 
 It is still iterative development. Each round is just a few clicks, and once you
-finalize you can send the agent off on a long build and get back what you asked
+confirm you can send the agent off on a long build and get back what you asked
 for.
 
 ## Why the plan matters
@@ -139,8 +148,9 @@ that folder stay visible to git.
 ## Also in the box
 
 - **Answer your way.** Click a button or type your own words. Ask a question on any card and the agent replies in place.
+- **One at a time, or all at once.** Focus shows one decision with a count. All shows the list.
 - **Change the plan yourself.** Add, edit, remove and reorder cards and steps.
-- **Nothing gets lost.** Every answer autosaves, so an interrupted session picks up where it stopped.
+- **Nothing gets lost.** Every answer autosaves, so an interrupted session picks up where it stopped. Words you typed and did not send are kept too.
 - **Works from your phone.** Serve it on your network or through a tunnel.
 - **Nothing to set up.** Plain Python and one offline HTML file. No build step.
 
@@ -152,9 +162,9 @@ that folder stay visible to git.
 python3 serve_plan.py --plan /abs/path/to/plan.json --live
 ```
 
-The deck opens in your browser. Work through the cards; answers autosave to
-`answers.json` next to the plan. Click **Send to agent** to ship a round, or
-**Finalize** when you're done.
+The deck opens in your browser. Work through the three screens; answers autosave
+to `plan.answers.json` next to the plan. Click **Send back for another round** to
+ship a round, or **Confirm and build this** when you are done.
 
 ### Phone / remote access
 
@@ -180,10 +190,10 @@ sync over a tunnel even when the live push can't get through. Pass a fixed
 | `templates/deck.html` | The deck: a single self-contained, offline HTML file, hand-edited. Its JavaScript is organized into a few labeled top-level `<script>` blocks that run in document order and share one global scope. No build step, no modules, no CDN. |
 | `scripts/lint-deck.js` | Extracts the deck's inline `<script>` blocks into a temp file and runs ESLint over them. |
 | `templates/proto-kit.js` | The small script a mock or prototype screen loads so the deck can open it full size, step through it and pin notes to it. |
-| `finalize_plan.py` | Writes the final `plan.md` (every card, its answer and discussion, the steps and checks) when you finalize. |
+| `finalize_plan.py` | Writes the final `plan.md` (every card, its answer and discussion, the steps and checks) when you confirm, and prints the summary of your choices. |
 | `cycles.py` | Makes and lists the dated cycle folders (`cycles/YYYY-MM-DD-NN-<slug>/`) plans are kept in. |
 | `check_prototype.py` | Clicks through a plan's mock screens or prototype in a headless browser and reports dead controls (needs `pip install playwright`). |
-| `examples/` | Two worked plans: `mocks/` (a design question answered with mock screens) and `prototype/` (a clickable prototype). |
+| `examples/` | Three worked plans: `dark-mode/` (a small plan with one design question), `mocks/` (a design question answered with mock screens) and `prototype/` (a clickable prototype). |
 | `tests/` | pytest: server unit and HTTP tests, and browser tests of the deck on the examples. `tests/e2e`: Playwright (JS) browser tests. |
 
 </details>
