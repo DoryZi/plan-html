@@ -2,7 +2,7 @@
 
 **See how it will work before your agent spends 12 hours building it.**
 
-**[Install](#install)** · [Try a ready-made plan](#try-it-without-an-agent) · [Demo on YouTube](https://youtu.be/cFwvulWoTE4) · [Why I built it](https://doryzidon.com/blog/stop-approving-plans-you-didnt-read)
+**[Install](#install)** · [See a session](#what-a-session-looks-like) · [Try a ready-made plan](#try-it-without-an-agent) · [Demo on YouTube](https://youtu.be/cFwvulWoTE4) · [Why I built it](https://doryzidon.com/blog/stop-approving-plans-you-didnt-read)
 
 ![A 40 second walk through a small plan: agree what done looks like, try the mock screens, pick one, check the plan, confirm](docs/img/demo.gif)
 
@@ -58,6 +58,69 @@ git clone https://github.com/DoryZi/plan-html ~/.pi/agent/skills/plan-html    # 
 Node is only needed for the lint and test tooling, not to use the skill.
 
 </details>
+
+## What a session looks like
+
+One small plan, start to finish: dark mode for a code snippets app. It is the
+ready-made plan in [`examples/dark-mode`](examples/dark-mode), taken through the
+deck. The quoted text below is what the tool wrote on that run, copied as is.
+
+![A one minute session in four steps: ask for a plan; agree what good looks like, set a hard boundary, pick the design and the back end; check the plan; get it back in the chat and as plan.md](docs/img/session.gif)
+
+**1. Ask.** You ask your agent for a plan.
+
+```text
+/plan-html add a dark mode toggle to the settings page
+```
+
+The agent reads your code, writes a plan and opens it in your browser.
+
+**2. Decide.** You answer five things, a click each:
+
+- **What good looks like.** The end result, as two outcomes with a "done when"
+  line each. Agree, or rewrite them.
+- **A hard boundary.** What must not change. Here: only colours change. No
+  layout, text or code changes.
+- **The design.** Two ways to add the switch, drawn as mock screens. Try them,
+  then pick one.
+- **The back end.** Where the choice is saved: on the account, or on this
+  device.
+
+A plan does not need screens. Back-end choices are decided the same way.
+
+**3. Check.** The whole plan on one screen: what good looks like, the boundary
+and your picks. Nothing is built until you confirm.
+
+**4. Get the plan.** The agent prints it back in the chat:
+
+> Check your plan
+>
+> You want, and done when:
+> - Switch to dark, and it stays. Done when: I pick Dark, reload the page, and it is still dark.
+> - Follow my device until I choose. Done when: With nothing picked and my laptop set to dark, Snippets opens dark.
+>
+> The fence:
+> - Only colours change: Dark mode changes colours only. No layout, text or code changes.
+>
+> Your picks:
+> - Where does the dark mode switch live?: A. In Settings
+> - Where is the choice saved?: On the account
+
+It also writes `plan.md`, the file the build works from, with the steps to
+follow and the checks that prove each outcome:
+
+> 1. **Colours as theme variables** (for `i-switch`): Move the app's colours into one set of variables with a light and a dark value each. Files: web/theme.css. Test: unit.
+> 2. **Appearance in Settings** (for `i-switch`): Three choices in Settings: Light, Dark, Follow system. The page changes as soon as one is picked. Files: web/settings.html. Test: browser.
+> 3. **Remember the choice** (for `i-switch`): Save the choice and read it before the first paint, so there is no flash of the wrong theme. Files: api/me.py. Test: browser.
+>
+> | Expected | Intent | Method | Command |
+> |---|---|---|---|
+> | Choose Dark, reload: the page is still dark. | i-switch | browser test | pytest -k theme_stays |
+> | With no choice saved and the device set to dark, the page opens dark. | i-system | browser test | pytest -k theme_follows_system |
+
+The full output is in the repo:
+[`plan.md`](examples/dark-mode/result/plan.md) and
+[`plan.json`](examples/dark-mode/result/plan.json).
 
 ## Try it without an agent
 
