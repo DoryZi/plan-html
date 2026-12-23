@@ -2,6 +2,16 @@
 
 All notable changes to **plan-html** are documented here.
 
+## v0.4.1 (2026-12-23)
+
+### The ask box follows the conversation
+- When you talk with the agent on a card, the box to answer or ask now sits
+  under the newest message instead of above the whole conversation. This covers
+  decisions, outcomes and the fence.
+- A reply that arrives while you are typing keeps your words and your cursor,
+  and the box stays where it is on the screen.
+- Before you ask anything, the card looks the same as before.
+
 ## v0.4.0 (2026-12-01)
 
 ### A calmer deck: three screens
