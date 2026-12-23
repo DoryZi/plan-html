@@ -1151,11 +1151,11 @@ def _card_plan(root: Path) -> None:
     (root / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
 
 
-def _serve(root: Path) -> Iterator[tuple[Page, Path]]:
+def _serve(root: Path, *extra: str) -> Iterator[tuple[Page, Path]]:
     """Serve root/plan.json on a fresh server; yield the page at 1280 wide and the server's stdout file."""
     out = root / "out.txt"
     proc = subprocess.Popen([sys.executable, str(SKILL / "serve_plan.py"), "--plan", str(root / "plan.json"),
-                             "--no-open", "--timeout", "300"], stdout=out.open("w"), stderr=subprocess.PIPE, text=True)
+                             "--no-open", "--timeout", "300", *extra], stdout=out.open("w"), stderr=subprocess.PIPE, text=True)
     try:
         for line in proc.stderr:
             m = re.search(r"open this URL to review: (\S+)", line)
@@ -1175,6 +1175,13 @@ def card(tmp_path: Path) -> Iterator[tuple[Page, Path]]:
     yield from _serve(tmp_path)
 
 
+@pytest.fixture
+def live_card(tmp_path: Path) -> Iterator[tuple[Page, Path]]:
+    """The card plan on a --live server: an edit to plan.json redraws the open deck."""
+    _card_plan(tmp_path)
+    yield from _serve(tmp_path, "--live")
+
+
 def _open_decision(page: Page, cid: str) -> Locator:
     """Decisions screen, All view, that card opened."""
     _rail(page, "Decisions")
@@ -1191,8 +1198,8 @@ def _rounds(out: Path) -> list[dict]:
 
 def test_card_layout_reads_top_to_bottom(card: tuple[Page, Path]) -> None:
     """An open decision card, as the picked mock: the question as the heading, one quiet "Needs you because" line,
-    the options as rows (label and one line of cost, the recommended one marked), one text box with "This is my
-    answer" and "Ask", the thread under it, and building and tradeoffs in one closed Why fold with no fold inside."""
+    the options as rows (label and one line of cost, the recommended one marked), the thread, one text box under
+    it with "This is my answer" and "Ask", and building and tradeoffs in one closed Why fold with no fold inside."""
     page, _ = card
     el = _open_decision(page, "d-save")
     heading = el.get_by_role("heading", name="Where is the theme choice saved?")
@@ -1218,8 +1225,84 @@ def test_card_layout_reads_top_to_bottom(card: tuple[Page, Path]) -> None:
     fold.locator("summary").click()
     assert el.get_by_text("Where the app remembers").is_visible() and el.locator(".tradeoffs").is_visible()
     assert fold.locator("details, .sec-toggle, [aria-expanded]").count() == 0
-    ys = [x.bounding_box()["y"] for x in (heading, why, rows.nth(0), boxes.first, thread, fold)]
+    ys = [x.bounding_box()["y"] for x in (heading, why, rows.nth(0), thread, boxes.first, fold)]
     assert ys == sorted(ys), ys
+
+
+def test_card_layout_box_stays_under_the_conversation(card: tuple[Page, Path]) -> None:
+    """The box sits right under the options until you ask; then it stays below the newest message, also while the
+    agent is replying and after the reply, and it keeps the focus and what you are typing."""
+    page, _ = card
+    el = _open_decision(page, "d-undo")
+    box = el.locator("textarea.say-box")
+
+    def top(loc: Locator) -> float:
+        return loc.bounding_box()["y"]
+
+    last_row = el.locator(".opts .opt").last.bounding_box()
+    assert 0 < top(box) - (last_row["y"] + last_row["height"]) < 30
+    assert el.locator(".chat-blk").evaluate("e => getComputedStyle(e).borderTopWidth") == "0px"
+    for n, question in enumerate(("Why a day?", "And a week?"), start=1):
+        box.fill(question)
+        el.get_by_role("button", name="Ask", exact=True).click()
+        page.wait_for_timeout(300)
+        waiting = el.locator(".chat-await")
+        assert waiting.is_visible()
+        assert top(el.locator(".thread .msg").last) < top(waiting) < top(box)
+        box.press_sequentially("half typed")
+        page.evaluate("""([cardId, text]) => fetch("/answer", { method: "POST",
+            headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cardId, text }) })""",
+                      ["d-undo", f"Reply {n}"])
+        el.locator(".thread .msg", has_text=f"Reply {n}").wait_for()
+        assert el.locator(".thread .msg").count() == 2 * n
+        assert top(el.locator(".thread .msg").last) < top(box)
+        assert box.input_value() == "half typed"
+        assert box.evaluate("e => e === document.activeElement")
+
+
+@pytest.mark.parametrize("path", ["answer", "plan"])
+@pytest.mark.parametrize(("typed", "scrolled_away"), [("half typed", False), ("half typed", True), ("", False)])
+def test_card_layout_a_long_reply_does_not_move_the_box_you_type_in(live_card: tuple[Page, Path], path: str,
+                                                                    typed: str, scrolled_away: bool) -> None:
+    """A long reply lands above the box, by either way the agent answers. While you are typing, the box stays where it
+    is on the screen, with its words and the cursor. With an empty box, or once you scrolled away from the box to read
+    something else, the page stays put."""
+    page, out = live_card
+    el = _open_decision(page, "d-undo")
+    box = el.locator("textarea.say-box")
+    box.fill("Why a day?")
+    el.get_by_role("button", name="Ask", exact=True).click()
+    page.wait_for_timeout(500)
+    box.press_sequentially(typed)
+    if typed:
+        box.evaluate("e => e.setSelectionRange(4, 4)")
+    if scrolled_away:
+        page.set_viewport_size({"width": 1280, "height": 400})
+        page.evaluate("scrollTo(0, 0)")
+        page.wait_for_timeout(300)
+        assert box.bounding_box()["y"] > 400
+    box_y, scroll_y = box.bounding_box()["y"], page.evaluate("scrollY")
+    reply = "\n\n".join(f"Reply line {n}." for n in range(40))
+    if path == "answer":
+        page.evaluate("""text => fetch("/answer", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cardId: "d-undo", text }) })""", reply)
+    else:
+        file = out.parent / "plan.json"
+        plan = json.loads(file.read_text(encoding="utf-8"))
+        undo = next(d for d in plan["decisions"] if d["id"] == "d-undo")
+        undo["thread"] = [{"role": "user", "text": "Why a day?"}, {"role": "agent", "text": reply}]
+        plan["rev"] = plan.get("rev", 0) + 1
+        file.write_text(json.dumps(plan), encoding="utf-8")
+    el.locator(".thread .msg", has_text="Reply line 39.").wait_for()
+    page.wait_for_timeout(500)
+    assert box.input_value() == typed
+    assert box.evaluate("e => e === document.activeElement")
+    if typed:
+        assert box.evaluate("e => e.selectionStart") == 4
+    if typed and not scrolled_away:
+        assert abs(box.bounding_box()["y"] - box_y) < 3
+    else:
+        assert abs(page.evaluate("scrollY") - scroll_y) < 3
 
 
 def test_card_layout_old_cards_and_approve_cards(card: tuple[Page, Path]) -> None:
@@ -1239,7 +1322,7 @@ def test_card_layout_old_cards_and_approve_cards(card: tuple[Page, Path]) -> Non
 
 def test_card_layout_one_box_answers_or_asks(card: tuple[Page, Path]) -> None:
     """"This is my answer" stores the words as the card's answer (it was the own-words box); "Ask" sends them to the
-    agent (it was the ask box) and the question shows in the thread under the box."""
+    agent (it was the ask box) and the question shows in the thread above the box."""
     page, out = card
     el = _open_decision(page, "d-save")
     box = el.locator("textarea:visible")
@@ -1503,8 +1586,8 @@ def test_card_layout_all_view_headings_are_plain(card: tuple[Page, Path]) -> Non
 
 
 def test_card_layout_intent_and_fence_use_one_box(card: tuple[Page, Path]) -> None:
-    """An opened intent or fence row has the decision card's one box with "This is my answer" and "Ask", the thread
-    under it, and Rewrite for the words themselves; no separate own-words or ask-the-agent tools. The round keeps
+    """An opened intent or fence row has the decision card's one box with "This is my answer" and "Ask", under
+    the thread, and Rewrite for the words themselves; no separate own-words or ask-the-agent tools. The round keeps
     `answer`, `question` and `edit` as before."""
     page, out = card
     row = page.locator('.card[data-id="i-sure"]')
@@ -1528,7 +1611,7 @@ def test_card_layout_intent_and_fence_use_one_box(card: tuple[Page, Path]) -> No
     page.wait_for_timeout(500)
     thread = body.locator(".thread")
     assert thread.is_visible() and "Does an unsure match" in thread.inner_text()
-    assert box.bounding_box()["y"] < thread.bounding_box()["y"]
+    assert box.bounding_box()["y"] > thread.bounding_box()["y"]
     asks = json.loads((out.parent / "plan.questions.json").read_text(encoding="utf-8"))
     assert any(q["cardId"] == "i-sure" and q["text"].startswith("Does an unsure match") for q in asks)
     body.get_by_role("button", name="Rewrite", exact=True).click()

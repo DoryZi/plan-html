@@ -842,13 +842,13 @@ Notes:
   3 Check); moving between them is never blocked, and nothing is open on first load.
   **Outcome:** the goal, each intent as a collapsed row with its done line, "That is right" and
   "Rewrite or ask the agent", then the fence. An opened intent or fence row answers like a decision:
-  its choices, one text box with **This is my answer** (`answer`) and **Ask** (`question`), the thread
-  under it, and **Rewrite** by the words to change the intent or boundary in place (`edit`). **Decisions:** the `needs-you` cards and design questions, in **Focus** (one
+  its choices, the thread, one text box under it with **This is my answer** (`answer`) and **Ask**
+  (`question`), and **Rewrite** by the words to change the intent or boundary in place (`edit`). **Decisions:** the `needs-you` cards and design questions, in **Focus** (one
   card, "2 of 5", Back and Next named for where they go) or **All** (the list, collapsed); the
   deck remembers the choice. An open decision reads top to bottom: the question, one quiet "Needs
   you because" line (`why`), the options as rows (label and one line of cost, the `recommended` one
-  marked), one text box with **This is my answer** (stored as `answer`) and **Ask** (a question to
-  you), the thread under it, and one closed **Why** fold with `building`, `tradeoffs` and the rest.
+  marked), the thread, one text box under it with **This is my answer** (stored as `answer`) and
+  **Ask** (a question to you), and one closed **Why** fold with `building`, `tradeoffs` and the rest.
   A closed row shows the title, the summary (or the pick) and one action, "Accept: <recommended>".
   **Decide the rest for me** (Decisions foot and Check page) sets every open `needs-you` decision
   that has a `recommended` to it, marked as the agent's pick (`decidedByAgent` in the round); it

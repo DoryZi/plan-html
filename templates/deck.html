@@ -1242,7 +1242,7 @@
     #phaseOutcome [id$="Wrap"]:not(:has(.card.open)) .add-card { display:none; }
   }
   /* ===== the open decision card (the picked mock, card A): the question, why it needs you, the options as rows,
-     one box with This is my answer and Ask, the thread under it, and one closed Why fold ===== */
+     the thread, one box under it with This is my answer and Ask, and one closed Why fold ===== */
   .card.kind-decision .card-title .t { overflow-wrap:anywhere; }
   .card.kind-decision.open .card-title .t { font-size:20px; line-height:1.3; letter-spacing:-.01em; }
   .card.kind-decision.open .card-body { border-top:0; padding-top:0; }
@@ -1272,7 +1272,8 @@
     font-size:13px; font-weight:500; box-shadow:none; flex:0 0 auto; }
   .sendrow .btn.sm:not(:disabled):hover { border-color:var(--accent); color:var(--accent); box-shadow:none; }
   .card.one-box .chat-blk { margin-top:18px; border-top:1px solid var(--line); padding-top:14px; }
-  .card.one-box .chat-blk:not(:has(.thread .msg)):not(:has(.chat-await:not([style*="none"]))) { display:none; }
+  /* nothing asked yet: the box sits right under the options, with no divider */
+  .card.one-box .chat-blk:not(:has(.thread .msg)) { margin-top:0; border-top:0; padding-top:0; }
   .card.one-box .thread .msg, .card.one-box .thread .msg:has(.who) { padding:0; border:0; background:none;
     max-width:60ch; align-self:flex-start; }
   .card.one-box .thread .who { text-transform:none; letter-spacing:0; font-size:12px; color:var(--muted); }
@@ -3211,7 +3212,7 @@
     const hasQuestion2 = store2.hasQuestion;
     const card = el2("div", "card");
     if (kind === "step") card.classList.add("kind-step");
-    // a decision card: the question, why it needs you, its options as rows, one box, the thread, one Why fold
+    // a decision card: the question, why it needs you, its options as rows, the thread, one box, one Why fold
     const isDec = kind === "decision";
     if (isDec) card.classList.add("kind-decision");
     // decisions, intents and the fence answer the same way: one box with "This is my answer" and "Ask"
@@ -3627,7 +3628,7 @@
       };
       awaitMsg._startAwait = startAwait;
       awaitMsg._stopAwait = stopAwait;
-      // a decision has one box for both (its buttons sit with it, above the thread); other cards keep a composer
+      // a decision has one box for both (its buttons sit with it, below the thread); other cards keep a composer
       const cta = el2("textarea", oneBox ? "chat-input say-box" : "chat-input");
       cta.rows = 2;
       cta.placeholder = oneBox ? "Say it your way, or ask a question"
@@ -3879,7 +3880,7 @@
       const row = el2("div", "sendrow");
       row.append(mineBtn, sendQ);
       say.append(chatInput, row);
-      optBlk.appendChild(say);
+      chatBlk.appendChild(say);  // below the thread, so the box follows the conversation down
       showOwn = (focus) => {
         if (focus) chatInput.focus();
       };
@@ -5006,7 +5007,25 @@
       const d = store2.byId(cid);
       return d && d.thread ? d.thread.length : 0;
     };
+    // a reply lands above the box: while you are typing in the box, keep it (and the cursor) where it is on the
+    // screen. An empty box moves down with the thread, so a long reply reads from its start. A box you scrolled away
+    // from does not move the page.
+    const holdBox = () => {
+      const box = document.activeElement;
+      if (!box || !box.classList.contains("say-box") || !box.value.trim()) return () => {};
+      const id = box.closest(".card").dataset.id;
+      const { top, bottom } = box.getBoundingClientRect();
+      const onScreen = bottom > 0 && top < window.innerHeight;
+      const [from, to] = [box.selectionStart, box.selectionEnd];
+      return () => {
+        const now = document.querySelector(`.card[data-id="${id}"] .say-box`);
+        if (!now) return;
+        now.setSelectionRange(from, to);
+        if (onScreen) window.scrollBy(0, now.getBoundingClientRect().top - top);
+      };
+    };
     const reconcile = (newPlan) => {
+      const release = holdBox();
       const openIds = new Set([...document.querySelectorAll(".card.open")].map((c) => c.dataset.id));
       const scrollY = window.scrollY;
       const active = document.activeElement;
@@ -5051,6 +5070,7 @@
       }
       window.scrollTo(0, scrollY);
       refreshAll();
+      release();
     };
     const liveDot = document.getElementById("liveDot");
     const setLive = (state) => {
@@ -5099,6 +5119,7 @@
           const { cardId, text } = JSON.parse(ev.data);
           const card = document.querySelector(`.card[data-id="${cardId}"]`);
           if (!card) return;
+          const release = holdBox();
           const th = card.querySelector(".thread");
           if (th) {
             const msg = el2("div", "msg");
@@ -5118,6 +5139,7 @@
             delete store2.pendingAsk[cardId];
             refreshAll();
           }
+          release();
         } catch (e) {
           console.warn("bad card-answer payload", e);
         }
