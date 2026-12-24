@@ -1,6 +1,6 @@
 # plan-html
 
-![Understand, discuss and agree before your agent goes off for 12 hours. Set expectations, set boundaries, talk about each part, and know what it will do](docs/img/social-preview.png)
+![Make your agent explain its plan in a way that makes sense. Understand, discuss and agree before it goes off for 12 hours. Set expectations, set boundaries, talk about each part, and know what it will do](docs/img/social-preview.png)
 
 **Stop auto-approving your agent's plans.**
 
