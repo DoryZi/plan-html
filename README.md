@@ -19,6 +19,7 @@ machine, MIT.
 > Thariq Shihipar, Anthropic, in [The Unreasonable Effectiveness of HTML](https://claude.com/blog/using-claude-code-the-unreasonable-effectiveness-of-html)
 
 ⭐ **If this is useful to you, please star the repo.** It is how other people find it.
+Not useful, or something is missing? [Tell me why](https://github.com/DoryZi/plan-html/issues/new).
 
 ## Install
 
