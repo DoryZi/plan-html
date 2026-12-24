@@ -1,14 +1,17 @@
 # plan-html
 
-![Understand what your agent will build before it goes off on a 12-hour mission. Its plan becomes a page: click through it, chat about it and change it together](docs/img/social-preview.png)
+![Understand what your agent will build before it goes off on a 12-hour mission. Break the plan down, talk it through with your agent, and agree on what it will do](docs/img/social-preview.png)
 
 **Stop auto-approving your agent's plans.**
 
 **[Install](#install)** · [See a session](#what-a-session-looks-like) · [Try a ready-made plan](#try-it-without-an-agent) · [Demo on YouTube](https://youtu.be/cFwvulWoTE4) · [Why I built it](https://doryzidon.com/blog/stop-approving-plans-you-didnt-read)
 
 Most agent plans are a wall of text. You scroll, approve and hope, then find out
-after the build that the agent understood something else. plan-html gets you both
-aligned first. Here it is in 40 seconds:
+after the build that the agent understood something else.
+
+You can't agree to a plan you don't understand. plan-html breaks it into pieces
+you can follow. Ask the agent about any of them, change what is wrong, and agree
+on what it will do. Here it is in 40 seconds:
 
 ![A 40 second walk through a small plan: agree what done looks like, try the mock screens, pick one, check the plan, confirm](docs/img/demo.gif)
 
