@@ -1,6 +1,6 @@
 # plan-html
 
-![Understand what your agent will build before it goes off on a 12-hour mission. Break the plan down, talk it through with your agent, and agree on what it will do](docs/img/social-preview.png)
+![Understand what your agent will build before it goes off on a 12-hour mission. Set expectations, set boundaries, talk about each part, and know what it will do](docs/img/social-preview.png)
 
 **Stop auto-approving your agent's plans.**
 
@@ -10,8 +10,8 @@ Most agent plans are a wall of text. You scroll, approve and hope, then find out
 after the build that the agent understood something else.
 
 You can't agree to a plan you don't understand. plan-html breaks it into pieces
-you can follow. Ask the agent about any of them, change what is wrong, and agree
-on what it will do. Here it is in 40 seconds:
+you can follow. Say what good looks like, set the boundaries, talk to the agent
+about each part, and know what it will do. Here it is in 40 seconds:
 
 ![A 40 second walk through a small plan: agree what done looks like, try the mock screens, pick one, check the plan, confirm](docs/img/demo.gif)
 
