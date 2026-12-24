@@ -1,14 +1,22 @@
 # plan-html
 
-**See how it will work before your agent spends 12 hours building it.**
+![Understand what your agent will build before it goes off on a 12-hour mission. Its plan becomes a page: click through it, chat about it and change it together](docs/img/social-preview.png)
+
+**Stop auto-approving your agent's plans.**
 
 **[Install](#install)** · [See a session](#what-a-session-looks-like) · [Try a ready-made plan](#try-it-without-an-agent) · [Demo on YouTube](https://youtu.be/cFwvulWoTE4) · [Why I built it](https://doryzidon.com/blog/stop-approving-plans-you-didnt-read)
+
+Most agent plans are a wall of text. You scroll, approve and hope, then find out
+after the build that the agent understood something else. plan-html gets you both
+aligned first. Here it is in 40 seconds:
 
 ![A 40 second walk through a small plan: agree what done looks like, try the mock screens, pick one, check the plan, confirm](docs/img/demo.gif)
 
 plan-html turns your coding agent's plan into a page in your browser. You click
 through mock screens of the app, answer the open questions and fix what it got
 wrong, all before it writes any code.
+
+I use it every day to plan my own builds. [Try it on your next one](#install).
 
 Works with **Claude Code**, **Codex**, **Cursor** and **Pi**. Runs on your
 machine, MIT.
