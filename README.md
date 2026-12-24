@@ -1,8 +1,8 @@
 # plan-html
 
-![Make your agent explain its plan in a way that makes sense. Understand, discuss and agree before it goes off for 12 hours. Set expectations, set boundaries, talk about each part, and know what it will do](docs/img/social-preview.png)
+![Stop approving plans that suck. There is a better way: make your agent explain its plan in a way that makes sense, and agree before it builds. Set expectations, set boundaries, talk about each part, and know what it will do](docs/img/social-preview.png)
 
-**Stop auto-approving your agent's plans.**
+**Make your agent explain its plan in a way that makes sense.**
 
 **[Install](#install)** · [See a session](#what-a-session-looks-like) · [Try a ready-made plan](#try-it-without-an-agent) · [Demo on YouTube](https://youtu.be/cFwvulWoTE4) · [Why I built it](https://doryzidon.com/blog/stop-approving-plans-you-didnt-read)
 
